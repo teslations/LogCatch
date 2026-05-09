@@ -1354,15 +1354,35 @@ proc saveLines {{which "all"}} {
 
 proc getModelOS {device} {
     global CONST_MODEL CONST_VERSION ADB_PATH
-    set model [exec $ADB_PATH -s $device shell getprop $CONST_MODEL]
-    set m ""
-    foreach word $model {
-        append m $word
+
+    if {![info exists ADB_PATH] || $ADB_PATH == ""} {
+        return "unknown/unknown"
     }
-    set model $m
-    set osversion [lindex [exec $ADB_PATH -s $device shell getprop $CONST_VERSION] 0]
-    puts "\"$osversion\":$device\""
-    return ${model}/${osversion}
+
+    # Safer way - force proper argument list
+    set model ""
+    set osversion ""
+
+    if {[catch {
+        set model [exec {*}[list $ADB_PATH -s $device shell getprop $CONST_MODEL]]
+    } err]} {
+        puts "getModelOS model failed: $err"
+        set model "unknown"
+    }
+
+    if {[catch {
+        set osversion [exec {*}[list $ADB_PATH -s $device shell getprop $CONST_VERSION]]
+    } err]} {
+        puts "getModelOS version failed: $err"
+        set osversion "unknown"
+    }
+
+    # Clean up possible multi-line output
+    set model [string trim [lindex [split $model "\n"] 0]]
+    set osversion [string trim [lindex [split $osversion "\n"] 0]]
+
+    puts "Model/OS: $model / $osversion   (device: $device)"
+    return "${model}/${osversion}"
 }
 
 proc getDevices {} {
